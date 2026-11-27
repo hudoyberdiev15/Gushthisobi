@@ -290,7 +290,9 @@ const APP_NAME = "Go‘sht hisobi";
   }
 
   /* ---- Ma'lumotlarni bulutga sinxronlash (localStorage <-> Firestore) ---- */
-  const DEVICE = Math.random().toString(36).slice(2);
+  const DEVICE = (() => { try { let d = localStorage.getItem("__sync_dev"); if (!d) { d = Math.random().toString(36).slice(2); localStorage.setItem("__sync_dev", d); } return d; } catch (e) { return Math.random().toString(36).slice(2); } })();
+  /* Cheksiz qayta yuklanishdan himoya: 60 soniyada ko'pi bilan 1 marta reload */
+  function canReload() { try { const t = +localStorage.getItem("__sync_rl") || 0; if (Date.now() - t < 60000) return false; localStorage.setItem("__sync_rl", String(Date.now())); return true; } catch (e) { return false; } }
   const SKIP = k => k.startsWith("firebase") || k.startsWith("__sync");
   let db, ref, timer, applying = false;
   const snap = () => { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!SKIP(k)) o[k] = localStorage.getItem(k); } return JSON.stringify(o); };
@@ -307,13 +309,13 @@ const APP_NAME = "Go‘sht hisobi";
     const s = await ref.get();
     if (s.exists) {
       const remote = s.data().data;
-      if (remote !== snap()) { apply(remote); if (!sessionStorage.__syncReload) { sessionStorage.__syncReload = 1; try { sessionStorage.__sync_pinskip = "1"; } catch (x) {} location.reload(); return false; } }
+      if (remote !== snap() && canReload()) { apply(remote); try { sessionStorage.__sync_pinskip = "1"; } catch (x) {} location.reload(); return false; }
     } else { await ref.set({ data: snap(), device: DEVICE, t: Date.now() }); }
     delete sessionStorage.__syncReload;
     const ss = Storage.prototype.setItem, rs = Storage.prototype.removeItem;
     Storage.prototype.setItem = function (k, v) { ss.call(this, k, v); if (this === localStorage && !SKIP(k) && !applying) push(); };
     Storage.prototype.removeItem = function (k) { rs.call(this, k); if (this === localStorage && !SKIP(k) && !applying) push(); };
-    ref.onSnapshot(d => { if (d.metadata.hasPendingWrites || !d.exists) return; const x = d.data(); if (x.device !== DEVICE && x.data !== snap()) { apply(x.data); try { sessionStorage.__sync_pinskip = "1"; } catch (e2) {} location.reload(); } });
+    ref.onSnapshot(d => { if (d.metadata.hasPendingWrites || !d.exists) return; const x = d.data(); if (x.device !== DEVICE && x.data !== snap() && canReload()) { apply(x.data); try { sessionStorage.__sync_pinskip = "1"; } catch (e2) {} location.reload(); } });
     return true;
   }
 
