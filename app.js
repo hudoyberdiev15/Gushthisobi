@@ -855,9 +855,7 @@ function $(i){return document.getElementById(i)}
 function pOk(v){return String(v||"").replace(/\D/g,"").length>=9}
 function pn(v){var d=String(v||"").replace(/\D/g,"");if(d.length===9)d="998"+d;return d}
 var ttm=null;function toast(m){var b=$("yTs");if(!b){b=document.createElement("div");b.id="yTs";document.body.appendChild(b)}b.textContent=m;b.style.display="block";clearTimeout(ttm);ttm=setTimeout(function(){b.style.display="none"},3200)}
-function build(p){
-  var L=p.items.map(function(x){var neg=x.s<0,v=Math.abs(x.s);return(neg?"Ayirildi: ":"")+x.p+" "+kg(x.k)+" kg"+(x.n?" x "+f(x.n):"")+" = "+(neg?"-":"")+f(v)});
-  return"Assalomu alaykum, "+p.name+"! Mahsulotlar:\n"+L.join("\n")+"\nJami: "+f(tot(p))+" so'm. Rahmat!"}
+function build(p){return f(tot(p))}
 function send(i,kind){
   var p=Y.people[i];if(!p)return;
   if(!pOk(p.phone)){toast("Telefon raqamni yozing");return}
@@ -982,6 +980,33 @@ b.addEventListener("click",function(){
   Promise.all(jobs.map(function(p){return p.catch(function(){})})).then(function(){
     var fs=["./","index.html","app.js","style.css","auth-sync.js","sw.js","manifest.webmanifest"];
     return Promise.all(fs.map(function(u){return fetch(u,{cache:"reload"}).catch(function(){})}))
-  }).then(function(){setTimeout(function(){location.reload()},300)},function(){location.reload()});
+  }).then(function(){try{localStorage.removeItem("__sync_sig")}catch(e){}setTimeout(function(){location.reload()},300)},function(){location.reload()});
 });
+})();
+
+
+/* ===== Avtomatik yangilanish: GitHub'dagi yangi kod bosh ekrandagi ilovaga o‘zi keladi ===== */
+(function(){
+if(!/^https?:/.test(location.protocol))return;
+var FS=["index.html","app.js","style.css","auth-sync.js"],KEY="__sync_sig",busy=0,last=0;
+function hs(s){var h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return String(h)+":"+s.length}
+function sig(){return Promise.all(FS.map(function(u){return fetch(u,{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text()})})).then(function(t){return hs(t.join("\u0000"))})}
+function clearAll(){var j=[];
+  try{if("serviceWorker" in navigator)j.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}))}catch(e){}
+  try{if(window.caches)j.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}))}catch(e){}
+  return Promise.all(j.map(function(p){return p.catch(function(){})}))}
+function check(){
+  if(busy||Date.now()-last<20000)return;last=Date.now();busy=1;
+  sig().then(function(n){
+    var o=null;try{o=localStorage.getItem(KEY)}catch(e){}
+    if(o===null){try{localStorage.setItem(KEY,n)}catch(e){}busy=0;return}
+    if(o===n){busy=0;return}
+    try{localStorage.setItem(KEY,n)}catch(e){}
+    clearAll().then(function(){return Promise.all(FS.map(function(u){return fetch(u,{cache:"reload"}).catch(function(){})}))}).then(function(){location.reload()});
+  }).catch(function(){busy=0});
+}
+setTimeout(check,1200);
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")check()});
+window.addEventListener("focus",check);
+window.addEventListener("online",check);
 })();
