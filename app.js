@@ -289,17 +289,19 @@ var swk="";
 function renderD7(){
   var el=$("d7");if(!el)return;
   $("tD7").textContent="Jami: "+dots(debtTotal());
-  var ps={};
-  db.debts.forEach(function(x){var k=keyOf(x),p=ps[k];
-    if(!p)p=ps[k]={k:k,name:x.name,d:x.date,t:x.ts||0,amt:0,op:0};
-    if(!x.paid){p.amt+=x.amt;p.op++}
-    if(x.date<p.d||(x.date===p.d&&(x.ts||0)<p.t)){p.d=x.date;p.t=x.ts||0}});
-  var L=Object.keys(ps).map(function(k){return ps[k]}).sort(function(p,q){return p.d<q.d?-1:p.d>q.d?1:p.t-q.t});
-  if(!L.length){el.innerHTML="<div class=empty>Qarzdor yo‘q</div>";return}
-  el.innerHTML=L.map(function(p){
-    var dn=!p.op;
-    if(swk===p.k)return"<div class='prs ask' data-k=\""+esc(p.k)+"\"><span class=prn>"+esc(p.name)+" o‘chirilsinmi?<small class=pdt>Yana chapga suring</small></span><button class=prx data-act=swNo>Bekor</button></div>";
-    return"<button class='prs"+(dn?" done":"")+"' data-act=person data-k=\""+esc(p.k)+"\"><span class=prn>"+esc(p.name)+" <small class=pdt>"+fdw(p.d)+"</small></span><b>"+(dn?"0 so‘m":dots(p.amt))+"</b></button>"}).join("");
+  var G={};
+  db.debts.forEach(function(x){var d=x.date||"",k=keyOf(x),g=G[d]=G[d]||{};
+    var p=g[k]=g[k]||{k:k,d:d,name:x.name,amt:0,op:0,t:x.ts||0};
+    if(!x.paid){p.amt+=x.amt;p.op++}if((x.ts||0)<p.t)p.t=x.ts||0});
+  var D=Object.keys(G).sort().reverse();
+  if(!D.length){el.innerHTML="<div class=empty>Qarzdor yo‘q</div>";return}
+  el.innerHTML=D.map(function(d){
+    var L=Object.keys(G[d]).map(function(k){return G[d][k]}).sort(function(p,q){return p.t-q.t});
+    var tot=L.reduce(function(s,p){return s+p.amt},0);
+    return"<div class=dgh><span>"+fdw(d)+"</span><small>"+L.length+" ta · "+dots(tot)+"</small></div>"+L.map(function(p){
+      var dn=!p.op,at=" data-k=\""+esc(p.k)+"\" data-d=\""+esc(p.d)+"\"";
+      if(swk===p.k+"|"+p.d)return"<div class='prs ask'"+at+"><span class=prn>"+esc(p.name)+" o‘chirilsinmi?<small class=pdt>Yana chapga suring</small></span><button class=prx data-act=swNo>Bekor</button></div>";
+      return"<button class='prs"+(dn?" done":"")+"' data-act=person"+at+"><span class=prn>"+esc(p.name)+"</span><b>"+(dn?"0 so‘m":dots(p.amt))+"</b></button>"}).join("")}).join("");
 }
 (function(){
   var el=$("d7"),sx=0,sy=0,tg=null,dx=0,mv=0,id=null,block=0;
@@ -307,15 +309,15 @@ function renderD7(){
   el.addEventListener("pointermove",function(e){if(!tg||e.pointerId!==id)return;var x=e.clientX-sx,y=e.clientY-sy;
     if(!mv){if(Math.abs(x)>10&&Math.abs(x)>Math.abs(y)*1.5)mv=1;else if(Math.abs(y)>10){tg=null;return}}
     if(mv){dx=Math.max(-140,Math.min(140,x));tg.style.transition="none";tg.style.transform="translateX("+dx+"px)";tg.dataset.sw=dx>20?"r":dx<-20?"l":""}});
-  function end(){if(!tg)return;var t=tg,k=t.dataset.k;tg=null;t.style.transition="transform .2s";t.style.transform="";delete t.dataset.sw;
-    if(mv&&dx<-70){block=1;setTimeout(function(){block=0},400);swipe(k)}
-    else if(mv&&dx>70){block=1;setTimeout(function(){block=0},400);sms(k)}mv=0}
+  function end(){if(!tg)return;var t=tg,k=t.dataset.k,d=t.dataset.d;tg=null;t.style.transition="transform .2s";t.style.transform="";delete t.dataset.sw;
+    if(mv&&dx<-70){block=1;setTimeout(function(){block=0},400);swipe(k,d)}
+    else if(mv&&dx>70){block=1;setTimeout(function(){block=0},400);sms(k,d)}mv=0}
   el.addEventListener("pointerup",end);el.addEventListener("pointercancel",end);
   el.addEventListener("click",function(e){if(block){e.stopPropagation();e.preventDefault()}},true);
   var tm=null;function tt(m){var b=document.getElementById("swToast");if(!b){b=document.createElement("div");b.id="swToast";b.style.cssText="position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:100002;background:#1f2937;color:#fff;padding:12px 18px;border-radius:14px;font:600 14px system-ui;max-width:86%;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.4)";document.body.appendChild(b)}b.textContent=m;b.style.display="block";clearTimeout(tm);tm=setTimeout(function(){b.style.display="none"},3200)}
   function dd(n){return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,".")}
-  function sms(k){
-    if(swk===k){swk="";renderD7();return}
+  function sms(k,d){
+    if(swk===k+"|"+d){swk="";renderD7();return}
     var u=unpaidOf(k);if(!u.length){tt("Bu qarzdorning qarzi yo‘q");return}
     var p=personObj(k),ph=phoneN(p.phone);
     if(!ph){tt("Telefon raqam yozilmagan. Qarzdor oynasida raqam kiriting");return}
@@ -324,7 +326,7 @@ function renderD7(){
     var url="sms:+"+ph+"?&body="+encodeURIComponent(m);
     if(window.__sms)window.__sms(url);else location.href=url;
   }
-  function swipe(k){if(swk===k){db.debts=db.debts.filter(function(x){return keyOf(x)!==k});swk="";save();refresh()}else{swk=k;renderD7()}}
+  function swipe(k,d){var sk=k+"|"+d;if(swk===sk){db.debts=db.debts.filter(function(x){return!(keyOf(x)===k&&(x.date||"")===d)});swk="";save();refresh()}else{swk=sk;renderD7()}}
 })();
 $("d7").addEventListener("change",function(e){var t=e.target;if(t.dataset.tot==null)return;var x=db.debts.filter(function(z){return z.id===t.closest(".pc").dataset.id})[0];if(!x)return;setAmt(x,Math.max(0,numM(t.value)));save();refresh()});
 $("shB").addEventListener("change",function(e){
@@ -863,11 +865,16 @@ function pOk(v){return String(v||"").replace(/\D/g,"").length>=9}
 function pn(v){var d=String(v||"").replace(/\D/g,"");if(d.length===9)d="998"+d;return d}
 var ttm=null;function toast(m){var b=$("yTs");if(!b){b=document.createElement("div");b.id="yTs";document.body.appendChild(b)}b.textContent=m;b.style.display="block";clearTimeout(ttm);ttm=setTimeout(function(){b.style.display="none"},3200)}
 function build(p){return f(tot(p))}
+function buildSel(p,sel){
+  var ix=sel.slice().sort(function(u,v){return u-v}).filter(function(z){return p.items[z]}),sum=0;
+  var L=ix.map(function(z){var x=p.items[z];sum+=x.s;return(x.s<0?"Ayirildi: ":"")+x.p+": "+kg(x.k)+" kg"+(x.n?" x "+f(x.n):"")+" = "+f(x.s)});
+  if(L.length>1)L.push("Jami: "+f(sum)+" so'm");
+  return L.join("\n")}
 function send(i,kind,sel){
   var p=Y.people[i];if(!p)return;
   if(!pOk(p.phone)){toast("Telefon raqamni yozing");return}
   if(!p.items.length){toast("Avval mahsulot qo‘shing");return}
-  var m=(sel&&sel.length)?f(sel.reduce(function(u,z){return u+(p.items[z]?p.items[z].s:0)},0)):build(p),ph=pn(p.phone),url;
+  var m=(sel&&sel.length)?buildSel(p,sel):build(p),ph=pn(p.phone),url;
   if(kind==="sms")url="sms:+"+ph+"?&body="+encodeURIComponent(m);
   else{try{navigator.clipboard.writeText(m).catch(function(){})}catch(e){}url="tg://resolve?phone="+ph+"&text="+encodeURIComponent(m);toast("Telegram ochilmoqda. Matn nusxalandi")}
   if(window.__sms)window.__sms(url);else location.href=url;
