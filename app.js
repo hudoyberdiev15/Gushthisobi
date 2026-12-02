@@ -417,8 +417,8 @@ function renderD7(){
       else if(a==="eo"){db.debts.forEach(function(x){if(x.id===id&&!x.paid){x.log.push({t:Date.now(),d:st.date,k:"p",a:-x.amt});recalc(x);if(x.paid)hide(x)}});done()}
       else{var kk="";db.debts.forEach(function(x){if(x.id===id)kk=keyOf(x)});db.debts=db.debts.filter(function(x){return x.id!==id});if(!db.debts.some(function(x){return keyOf(x)===kk}))op="";done()}}
     else if(a==="go"){ov.classList.remove("on");var c=document.querySelector('#d7 [data-act="person"][data-k="'+k.replace(/"/g,'\\"')+'"]');if(c)c.click()}});
-  var lt=0;
-  document.addEventListener("click",function(e){var h=e.target.closest?e.target.closest(".row.r7 .rh"):null;if(!h)return;var n=Date.now();if(n-lt<450){lt=0;show()}else lt=n});
+  var dtl=0;
+  document.addEventListener("click",function(e){var h=e.target.closest?e.target.closest(".row.r7 .rh"):null;if(!h)return;var n=Date.now();if(n-dtl<450){dtl=0;show()}else dtl=n});
 })();
 $("d7").addEventListener("change",function(e){var t=e.target;if(t.dataset.tot==null)return;var x=db.debts.filter(function(z){return z.id===t.closest(".pc").dataset.id})[0];if(!x)return;setAmt(x,Math.max(0,numM(t.value)));save();refresh()});
 $("shB").addEventListener("change",function(e){
@@ -1006,7 +1006,7 @@ function render(){
       var sk=(isl.i===i)?Object.keys(isl.s).filter(function(z){return isl.s[z]&&p.items[+z]}):[];
       if(sk.length){var ss=sk.reduce(function(u,z){return u+p.items[+z].s},0);h+='<div class="yis"><span>Tanlangan: '+sk.length+' ta · '+f(ss)+'</span><button class="s" data-y="isms" data-i="'+i+'">💬 SMS</button><button class="t" data-y="itg" data-i="'+i+'">✈️ Telegram</button><button class="x" data-y="iclr">✕</button></div>'}
       else if(p.items.length)h+='<div class="yht"><span>Mahsulotni bosib tanlang. Tanlanganlarning umumiy narxi yuboriladi</span><button data-y="iall" data-i="'+i+'">Hammasi</button></div>';
-      (p.log||[]).slice(-5).reverse().forEach(function(x){h+='<div class="yi"><span>'+(x.a>0?'Pul qo‘shildi':'Pul olindi')+'<i style="display:block">'+ds(x.t)+'</i></span><b style="color:'+(x.a>0?'#ffb454':'#5ef0c0')+'">'+(x.a>0?'+':'−')+f(Math.abs(x.a))+'</b></div>'});
+      (p.log||[]).map(function(x,j){return{x:x,j:j}}).reverse().forEach(function(r){var x=r.x,j=r.j,kl="l"+i+"_"+j;h+='<div class="yi" style="cursor:default"><span>'+(x.a>0?'Pul qo‘shildi':'Pul olindi')+'<i style="display:block">'+ds(x.t)+' · '+tms(x.t)+'</i></span><b style="color:'+(x.a>0?'#ffb454':'#5ef0c0')+'">'+(x.a>0?'+':'−')+f(Math.abs(x.a))+'</b><button class="yd" style="background:#13243d;color:#8ff5d6;border:1px solid #1f7f6d" data-y="pe" data-i="'+i+'" data-j="'+j+'">✎</button><button class="yd'+(cf===kl?' c':'')+'" data-y="pd" data-i="'+i+'" data-j="'+j+'">'+(cf===kl?'Ha':'×')+'</button></div>'});
     }
     h+='</div>';
   });
@@ -1044,7 +1044,23 @@ function bop(op,pi,pi0,keep){
   if(keep){inp.value=keep;pvw()}
   setTimeout(function(){inp.focus()},50);
 }
+function pedit(i,j){
+  var P=Y.people[i],x=P&&P.log&&P.log[j];if(!x)return;
+  bl={ed:{i:i,j:j},op:"",pi:i,pi0:i};dl=null;
+  dg.innerHTML='<div class="yc"><h3>'+(x.a>0?"Pul qo‘shildi":"Pul olindi")+' — '+E(P.name)+'</h3><div class="yv" style="font-size:18px;margin-bottom:10px">Hozir: '+f(tot(P))+' so‘m</div><input id="yBa" inputmode="numeric" placeholder="Necha pul" autocomplete="off"><div class="yw ok" id="yW"></div><div class="yf"><button style="background:#eef1f0;color:#333" data-y="no">Bekor</button><button style="background:#ff8a1f;color:#fff" data-y="ok">Saqlash</button></div></div>';
+  var inp=$("yBa");inp.value=f(Math.abs(x.a));
+  function pw(){var v=parseInt(inp.value.replace(/\D/g,""),10)||0,w=$("yW");w.className="yw ok";w.textContent=v?"Yangi jami: "+f(tot(P)-x.a+(x.a>0?v:-v))+" so‘m":""}
+  inp.addEventListener("input",function(){fmtIn(this);pw()});pw();dg.classList.add("on");
+  setTimeout(function(){inp.focus();try{inp.select()}catch(e){}},60)}
+function esave(){
+  var e=bl.ed,P=Y.people[e.i],x=P&&P.log&&P.log[e.j],w=$("yW");w.className="yw";if(!x)return;
+  var v=parseInt($("yBa").value.replace(/\D/g,""),10);
+  if(!(v>0)){w.textContent="Summani yozing";return}
+  var na=(x.a>0?1:-1)*v;
+  if(tot(P)-x.a+na<0){w.textContent="Jami manfiy bo‘lib qoladi";return}
+  P.adj=(P.adj||0)-x.a+na;x.a=na;sv();dg.classList.remove("on");bl=null;render()}
 function bsave(){
+  if(bl&&bl.ed){esave();return}
   var v=parseInt($("yBa").value.replace(/\D/g,""),10),w=$("yW");w.className="yw";
   var P=bl.pi>=0?Y.people[bl.pi]:null;
   if(!P){w.textContent="Avval odamni tanlang";return}
@@ -1108,6 +1124,12 @@ function onClick(e){
   else if(a==="lf"){lf=i;lsRender()}
   else if(a==="addp")addP();
   else if(a==="tg"){var nw=Date.now();op=op===i?-1:i;cf="";render();if(lt.i===i&&nw-lt.t<450){lt={i:-1,t:0};op=op===i?-1:i;render();bal(i)}else lt={i:i,t:nw}}
+  else if(a==="pe"){cf="";pedit(i,j)}
+  else if(a==="pd"){var kq="l"+i+"_"+j,P2=Y.people[i],x2=P2&&P2.log&&P2.log[j];
+    if(!x2){cf="";render();return}
+    if(cf!==kq){cf=kq;render();return}
+    if(tot(P2)-x2.a<0){cf="";render();toast("Bu yozuvni o‘chirib bo‘lmaydi: jami manfiy bo‘lib qoladi");return}
+    P2.adj=(P2.adj||0)-x2.a;P2.log.splice(j,1);cf="";sv();render()}
   else if(a==="delp"){e.stopPropagation();if(cf==="p"+i){Y.people.splice(i,1);if(op===i)op=-1;else if(op>i)op--;cf="";sv()}else cf="p"+i;render()}
   else if(a==="deli"){var k="i"+i+"_"+j;if(cf===k){Y.people[i].items.splice(j,1);cf="";sv()}else cf=k;render()}
   else if(a==="pr"){cf="";dialog(i,t.dataset.p)}
