@@ -377,7 +377,7 @@ function renderD7(){
       h='<div class="w"><div class="h"><h2>Umumiy qarzlar</h2><button class="x" data-q="close" aria-label="Yopish">✕</button></div>'+
         '<div class="hero"><small>Umumiy qarz</small><b>'+dots(sm(L))+'</b><small>'+cn(L)+' ta qarzdor</small></div><div class="l">';
       if(!L.length)h+='<div class="em">Hali qarzdor yo‘q</div>';
-      else h+='<div class="sec">HARFLAR</div><div class="lt">'+keys.map(function(l){var A=G[l],q=cn(A);return'<button class="tl'+(q?'':' z')+'" data-q="lt" data-l="'+esc(l)+'"><b>'+esc(l)+'</b><small>'+A.length+' ta</small><i>'+nf(sm(A))+'</i></button>'}).join("")+'</div><div class="sec">HAMMASI · A–Z</div>'+L.map(card).join("");
+      else h+='<div class="sec">HARFNI TANLANG</div><div class="lt">'+keys.map(function(l){var A=G[l],q=cn(A);return'<button class="tl'+(q?'':' z')+'" data-q="lt" data-l="'+esc(l)+'"><b>'+esc(l)+'</b><small>'+A.length+' ta</small><i>'+nf(sm(A))+'</i></button>'}).join("")+'</div>';
       h+='</div></div>'}
     ov.innerHTML=h;
   }
