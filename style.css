@@ -403,3 +403,22 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 #updBtn:active{transform:scale(.92)}#updBtn svg{width:22px;height:22px}#updBtn.sp svg{animation:updSp .8s linear infinite}@keyframes updSp{to{transform:rotate(360deg)}}
 .dgh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:12px 2px 6px;padding:8px 12px;border-radius:12px;font:700 13px Onest,system-ui,sans-serif;background:rgba(127,127,127,.16);border-left:4px solid #f59e0b}
 .dgh small{font-weight:700;opacity:.8}.dgh:first-child{margin-top:2px}
+
+.inst{display:flex;align-items:center;gap:12px;padding:12px;border-radius:20px;background:linear-gradient(135deg,#0b1f3a 0%,#0e9f78 100%);color:#fff;border:1px solid rgba(255,255,255,.25);box-shadow:0 10px 30px -8px rgba(14,159,120,.6),inset 0 1px 0 rgba(255,255,255,.25)}
+.inst .ilg,.ist2 .ilg{flex:none;width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;font:800 24px system-ui;color:#0e9f78;background:#fff;box-shadow:0 6px 16px rgba(0,0,0,.25)}
+.inst .itx{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}.inst .itx b{font-size:15px}.inst .itx span{font-size:12.5px;opacity:.85}
+.inst .ib{flex:none;border:0;border-radius:14px;min-height:42px;padding:0 15px;font:800 14px system-ui;background:#fff;color:#067a5b;animation:ibp 2s infinite}
+@keyframes ibp{0%{box-shadow:0 0 0 0 rgba(255,255,255,.65)}70%{box-shadow:0 0 0 12px rgba(255,255,255,0)}100%{box-shadow:0 0 0 0 rgba(255,255,255,0)}}
+.ist2 .ihd{display:flex;align-items:center;gap:12px;margin-bottom:14px}.ist2 .ihd b{display:block;font-size:17px}.ist2 .ihd span{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.ist2 .stp{display:flex;align-items:center;gap:12px;padding:13px 12px;margin-bottom:10px;border-radius:18px;background:rgba(127,127,127,.12);border:1px solid rgba(127,127,127,.2)}
+.ist2 .stp>i{flex:none;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:800 15px system-ui;font-style:normal;color:#fff;background:linear-gradient(135deg,#19c79a,#0b8f6c);box-shadow:0 0 12px rgba(25,199,154,.55)}
+.ist2 .stp>div{flex:1;min-width:0}.ist2 .stp b{display:block;font-size:15px}.ist2 .stp span{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}
+.ist2 .stp svg{flex:none;width:34px;height:34px;color:#0e9f78}
+.ist2 .warn{margin:4px 0 10px;padding:11px 12px;border-radius:14px;background:rgba(245,158,11,.16);border:1px solid rgba(245,158,11,.5);font-size:13px}
+.ist2 .icp{display:block;width:100%;border:0;border-radius:14px;padding:13px;font:800 15px system-ui;color:#fff;background:linear-gradient(135deg,#19c79a,#0b8f6c);box-shadow:0 0 18px rgba(25,199,154,.45)}
+.ist2 .fin{text-align:center;color:var(--mute);font-size:13px;margin:12px 0 2px}
+
+/* Yengil rejim */
+html.lite *,html.lite *::before,html.lite *::after{animation:none!important;transition:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;text-shadow:none!important}
+html.lite *{box-shadow:none!important}
+html.lite #vcBtn,html.lite #updBtn,html.lite #stgBtn{box-shadow:none!important}
