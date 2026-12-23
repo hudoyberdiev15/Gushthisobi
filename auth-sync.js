@@ -18,6 +18,11 @@ const APP_NAME = "Go‘sht hisobi";
 
 (function () {
   document.documentElement.classList.add("locked");
+  try {                                   // Yengil rejim: bezak animatsiyalari o'chadi (zaif telefonlarda o'zi yoqiladi)
+    let lite = localStorage.getItem("__sync_lite"), m = 0;
+    if (lite === null) { m = navigator.deviceMemory || 8; lite = (m <= 2 || (navigator.hardwareConcurrency || 8) <= 2 || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) ? "1" : "0"; }
+    if (lite === "1") document.documentElement.classList.add("lite");
+  } catch (x) {}
   const css = document.createElement("style");
   css.textContent = `
   html.locked body>*:not(#gate){display:none!important}
@@ -33,6 +38,7 @@ const APP_NAME = "Go‘sht hisobi";
   #gate .err{color:#d93025;font-size:14px;margin-top:14px;min-height:18px}
   #gate .spin{width:34px;height:34px;border:4px solid #e0e0e0;border-top-color:#10a37f;border-radius:50%;margin:20px auto;animation:s 1s linear infinite}
   @keyframes s{to{transform:rotate(360deg)}}
+  #gate.q{opacity:0;pointer-events:none}
   #gate .out{position:fixed}
   #logoutBtn{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);right:8px;z-index:9999;background:rgba(0,0,0,.45);color:#fff;border:0;border-radius:20px;padding:6px 12px;font-size:12px}`;
   document.head.appendChild(css);
@@ -227,16 +233,18 @@ const APP_NAME = "Go‘sht hisobi";
       g.querySelector(".kp").addEventListener("click", e => { const b = e.target.closest("button"); if (b) press(b.dataset.k); });
     }
     let skip = false; try { skip = sessionStorage.getItem("__sync_pinskip") === "1"; sessionStorage.removeItem("__sync_pinskip"); sessionStorage.removeItem(SK); } catch (x) {}
-    if (skip) next(); else pinStep();   // parol va animatsiya har safar ilova ochilganda chiqadi
+    if (skip) next(); else lockStep(next);   // parol va animatsiya har safar ilova ochilganda chiqadi
   }
 
   function gate(html) {
     let g = document.getElementById("gate");
     if (!g) { g = document.createElement("div"); g.id = "gate"; document.body.appendChild(g); }
+    g.classList.remove("q");
     g.innerHTML = '<div class="box"><div class="logo">G</div><h1>' + APP_NAME + '</h1>' + html + '</div>';
     return g;
   }
-  function loading() { gate('<p>Tekshirilmoqda…</p><div class="spin"></div>'); }
+  /* Animatsiya ustida turganda "Tekshirilmoqda" oynasi ko'rinmaydi (yashirin yuklanadi) */
+  function loading() { const g = gate('<p>Tekshirilmoqda…</p><div class="spin"></div>'); if (document.getElementById("splash")) g.classList.add("q"); }
   const NOCFG = !FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey === "BU_YERGA";
   const NOCFG_MSG = "Firebase kalitlari kiritilmagan. auth-sync.js boshidagi FIREBASE_CONFIG ni to‘ldiring.";
   function showLogin(err) {
@@ -296,7 +304,10 @@ const APP_NAME = "Go‘sht hisobi";
   const SKIP = k => k.startsWith("firebase") || k.startsWith("__sync");
   let db, ref, timer, applying = false;
   const snap = () => { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!SKIP(k)) o[k] = localStorage.getItem(k); } return JSON.stringify(o); };
-  function push() { clearTimeout(timer); timer = setTimeout(() => { if (!applying) ref.set({ data: snap(), device: DEVICE, t: Date.now() }).catch(console.error); }, 1500); }
+  const hsh = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return h + ":" + s.length; };
+  const setLast = s => { try { localStorage.setItem("__sync_last", hsh(s)); } catch (x) {} };
+  const getLast = () => { try { return localStorage.getItem("__sync_last"); } catch (x) { return null; } };
+  function push() { clearTimeout(timer); timer = setTimeout(() => { if (!applying) { const sn = snap(); ref.set({ data: sn, device: DEVICE, t: Date.now() }).then(() => setLast(sn)).catch(console.error); } }, 1500); }
   function apply(json) {
     applying = true;
     const o = JSON.parse(json);
@@ -304,78 +315,170 @@ const APP_NAME = "Go‘sht hisobi";
     Object.keys(o).forEach(k => localStorage.setItem(k, o[k]));
     applying = false;
   }
-  async function startSync(col, docId) {
+  async function startSync(col, docId, force) {
     db = firebase.firestore(); ref = db.collection(col || "app").doc(docId || "owner");
+    const s0 = snap();
     const s = await ref.get();
     if (s.exists) {
-      const remote = s.data().data;
-      if (remote !== snap() && canReload()) { apply(remote); try { sessionStorage.__sync_pinskip = "1"; } catch (x) {} location.reload(); return false; }
-    } else { await ref.set({ data: snap(), device: DEVICE, t: Date.now() }); }
+      const remote = s.data().data, cur = snap();
+      if (remote !== cur) {
+        const edited = cur !== s0;                       // bulut kutilayotganda o'zgartirilgan
+        const last = getLast(), localChanged = last !== null && hsh(cur) !== last;   // internetsiz o'zgartirilgan
+        if (!edited && !localChanged && (force || canReload())) { try { localStorage.setItem("__sync_rl", String(Date.now())); } catch (x) {} apply(remote); setLast(remote); try { if (appOpened || force) sessionStorage.__sync_pinskip = "1"; } catch (x) {} location.reload(); return false; }
+        if (edited || localChanged) { await ref.set({ data: cur, device: DEVICE, t: Date.now() }); setLast(cur); }   // sizning o'zgarishingiz yo'qolmaydi
+      } else setLast(cur);
+    } else { await ref.set({ data: snap(), device: DEVICE, t: Date.now() }); setLast(snap()); }
     delete sessionStorage.__syncReload;
     const ss = Storage.prototype.setItem, rs = Storage.prototype.removeItem;
     Storage.prototype.setItem = function (k, v) { ss.call(this, k, v); if (this === localStorage && !SKIP(k) && !applying) push(); };
     Storage.prototype.removeItem = function (k) { rs.call(this, k); if (this === localStorage && !SKIP(k) && !applying) push(); };
-    ref.onSnapshot(d => { if (d.metadata.hasPendingWrites || !d.exists) return; const x = d.data(); if (x.device !== DEVICE && x.data !== snap() && canReload()) { apply(x.data); try { sessionStorage.__sync_pinskip = "1"; } catch (e2) {} location.reload(); } });
+    ref.onSnapshot(d => { if (d.metadata.hasPendingWrites || !d.exists) return; const x = d.data(); if (x.device !== DEVICE && x.data !== snap() && canReload()) { apply(x.data); setLast(x.data); try { if (appOpened) sessionStorage.__sync_pinskip = "1"; } catch (e2) {} location.reload(); } });
     return true;
   }
 
   function load(src) { return new Promise((r, j) => { const s = document.createElement("script"); s.src = src; s.onload = r; s.onerror = j; document.head.appendChild(s); }); }
+  let appOpened = false;
   async function boot() {
-    loading();
-    if (NOCFG) return showLogin(NOCFG_MSG);
-    try {
-    const v = "https://www.gstatic.com/firebasejs/10.12.2/";
-    await load(v + "firebase-app-compat.js");
-    await Promise.all([load(v + "firebase-auth-compat.js"), load(v + "firebase-firestore-compat.js")]);
-    firebase.initializeApp(FIREBASE_CONFIG);
-    await firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL); // bir marta kirsa, qayta so'ralmaydi
-    firebase.auth().onAuthStateChanged(async u => {
-      if (!u) return showLogin();
-      const ok = OWNER_EMAILS.length === 0 || (u.email && OWNER_EMAILS.map(e => e.toLowerCase()).includes(u.email.toLowerCase())) || (u.phoneNumber && OWNER_PHONES.includes(u.phoneNumber));
-      if (!ok) { await firebase.auth().signOut(); return showLogin("Bu akkaunt uchun ruxsat yo‘q. Ilova ochilmaydi."); }
-      loading();
-      try {
-        /* boshqa akkaunt shu qurilmada kirsa, oldingi akkaunt ma'lumoti aralashib ketmasin */
-        try { const lu = localStorage.getItem("__sync_uid"); if (lu && lu !== u.uid) { Object.keys(localStorage).filter(k => !SKIP(k)).forEach(k => localStorage.removeItem(k)); } localStorage.setItem("__sync_uid", u.uid); } catch (x) {}
-        await startSync("users", u.uid);
-      } catch (e) { console.error(e); return showLogin("Ma’lumotlarni yuklashda xato."); }
+    let hint = false; try { hint = !!localStorage.getItem("__sync_uid"); } catch (x) {}
+    let opening = false;
+    const finish = () => {
+      appOpened = true;
       const g = document.getElementById("gate"); if (g) g.remove();
       document.documentElement.classList.remove("locked");
-      const b = document.createElement("button"); b.id = "logoutBtn"; b.textContent = "Chiqish";
-      b.onclick = () => firebase.auth().signOut().then(() => { try { localStorage.clear(); sessionStorage.clear(); } catch (x) {} location.reload(); });
-      document.body.appendChild(b);
-    });
-    } catch (e) { console.error(e); gate('<p style="color:#d93025">Internet yoki Firebase xatosi. Qayta urinib ko‘ring.</p>'); }
+      if (!document.getElementById("logoutBtn")) {
+        const b = document.createElement("button"); b.id = "logoutBtn"; b.textContent = "Chiqish";
+        b.onclick = () => { const go = () => { try { localStorage.clear(); sessionStorage.clear(); } catch (x) {} location.reload(); };
+          try { firebase.auth().signOut().then(go, go); } catch (x) { go(); } };
+        document.body.appendChild(b);
+      }
+    };
+    const openApp = () => {           // parol / barmoq izi, keyin ilova
+      if (opening) return; opening = true;
+      let skipLock = false; try { skipLock = sessionStorage.getItem("__sync_pinskip") === "1"; sessionStorage.removeItem("__sync_pinskip"); } catch (x) {}
+      if (skipLock) finish(); else lockStep(finish);
+    };
+    if (NOCFG) { loading(); return showLogin(NOCFG_MSG); }
+    if (hint) openApp();              // oldin kirgan qurilma: internetni kutmasdan darhol ochiladi
+    else loading();                   // yangi qurilma: Google oynasi uchun Firebase yuklanadi
+    try {
+      const v = "https://www.gstatic.com/firebasejs/10.12.2/";
+      await load(v + "firebase-app-compat.js");
+      await Promise.all([load(v + "firebase-auth-compat.js"), load(v + "firebase-firestore-compat.js")]);
+      firebase.initializeApp(FIREBASE_CONFIG);
+      await firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL); // bir marta kirsa, qayta so'ralmaydi
+      firebase.auth().onAuthStateChanged(async u => {
+        if (!u) {
+          if (hint) { try { localStorage.removeItem("__sync_uid"); } catch (x) {} location.reload(); return; }  // akkauntdan chiqarilgan: Google qayta so'raladi
+          return showLogin();
+        }
+        const ok = OWNER_EMAILS.length === 0 || (u.email && OWNER_EMAILS.map(e => e.toLowerCase()).includes(u.email.toLowerCase())) || (u.phoneNumber && OWNER_PHONES.includes(u.phoneNumber));
+        if (!ok) { await firebase.auth().signOut(); try { localStorage.removeItem("__sync_uid"); } catch (x) {} return showLogin("Bu akkaunt uchun ruxsat yo‘q. Ilova ochilmaydi."); }
+        if (!opening) loading();
+        let fresh = false;
+        try {
+          /* boshqa akkaunt shu qurilmada kirsa, oldingi akkaunt ma'lumoti aralashib ketmasin */
+          try { const lu = localStorage.getItem("__sync_uid"); fresh = lu !== u.uid; if (fresh) { try { localStorage.removeItem("__sync_last"); } catch (x2) {} } if (lu && lu !== u.uid) { Object.keys(localStorage).filter(k => !SKIP(k)).forEach(k => localStorage.removeItem(k)); } localStorage.setItem("__sync_uid", u.uid); } catch (x) {}
+          const r = await startSync("users", u.uid, fresh);
+          if (r === false) return;     // bulutdagi ma'lumot qo'llanib, sahifa qayta yuklanmoqda
+        } catch (e) { console.error(e); if (!opening) return showLogin("Ma’lumotlarni yuklashda xato."); return; }
+        if (!opening) openApp();
+      });
+    } catch (e) { console.error(e); if (!opening) gate('<p style="color:#d93025">Internet yoki Firebase xatosi. Qayta urinib ko‘ring.</p>'); }
   }
 
-  /* ---- Kirish animatsiyasi (Google oynasidan oldin) ---- */
-  function splash(next) {
-    const st = document.createElement("style");
-    st.textContent = `
-    #gate.sp{background:radial-gradient(circle at 50% 40%,#10e0a4 0%,#00a67e 55%,#006b52 100%)!important;flex-direction:column;overflow:hidden;transition:opacity .6s ease,transform .6s ease}
-    #gate.sp.out2{opacity:0;transform:scale(1.15);pointer-events:none}
-    #gate.sp .lg{position:relative;width:120px;height:120px;display:flex;align-items:center;justify-content:center}
-    #gate.sp .lg b{position:relative;z-index:2;width:96px;height:96px;border-radius:28px;background:#fff;color:#00a67e;font:700 56px/96px system-ui;text-align:center;box-shadow:0 18px 50px rgba(0,60,40,.45);animation:spIn .9s cubic-bezier(.2,.9,.3,1.3) both,spFl 2.4s ease-in-out .9s infinite}
-    #gate.sp .lg i{position:absolute;inset:0;border-radius:34px;border:2px solid rgba(255,255,255,.7);animation:spR 2s ease-out infinite}
-    #gate.sp .lg i:nth-child(2){animation-delay:.6s}#gate.sp .lg i:nth-child(3){animation-delay:1.2s}
-    #gate.sp h1{margin:34px 0 8px;color:#fff;font-size:30px;letter-spacing:.5px;display:flex}
-    #gate.sp h1 span{opacity:0;display:inline-block;animation:spL .6s ease forwards}
-    #gate.sp p{color:rgba(255,255,255,.85);margin:0 0 30px;opacity:0;animation:spL .7s ease 1.3s forwards}
-    #gate.sp .bar{width:180px;height:5px;border-radius:5px;background:rgba(255,255,255,.3);overflow:hidden}
-    #gate.sp .bar u{display:block;height:100%;width:0;border-radius:5px;background:#fff;animation:spB 2.5s ease-in-out forwards}
-    @keyframes spIn{0%{transform:scale(0) rotate(-200deg);opacity:0}100%{transform:scale(1) rotate(0);opacity:1}}
-    @keyframes spFl{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
-    @keyframes spR{0%{transform:scale(.8);opacity:.9}100%{transform:scale(2.2);opacity:0}}
-    @keyframes spL{0%{opacity:0;transform:translateY(14px)}100%{opacity:1;transform:none}}
-    @keyframes spB{0%{width:0}100%{width:100%}}`;
-    document.head.appendChild(st);
-    const g = document.createElement("div"); g.id = "gate"; g.className = "sp";
-    const letters = Array.from(APP_NAME).map((c, i) => '<span style="animation-delay:' + (0.5 + i * 0.05) + 's">' + (c === " " ? "&nbsp;" : c) + "</span>").join("");
-    g.innerHTML = '<div class="lg"><i></i><i></i><i></i><b>G</b></div><h1>' + letters + '</h1><p>Hisob-kitob oson va tez</p><div class="bar"><u></u></div>';
-    document.body.appendChild(g);
-    setTimeout(() => { g.classList.add("out2"); setTimeout(() => { g.remove(); next(); }, 550); }, 2700);
+
+  /* ---- Umumiy qulf oynasi: parol (PIN) yoki barmoq izi / Face ID ---- */
+  const BK = "__sync_bio", BN = "__sync_bio_n";
+  function ensureLockCss() {
+    if (document.getElementById("lockcss")) return;
+    const s = document.createElement("style"); s.id = "lockcss";
+    s.textContent = `
+    @keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
+    #gate .dots{display:flex;justify-content:center;gap:14px;margin:4px 0 18px}
+    #gate .dots i{width:18px;height:18px;border-radius:50%;border:2px solid #00b386;transition:.15s}
+    #gate .dots i.on{background:#00b386;transform:scale(1.2);box-shadow:0 0 10px #10e0a4}
+    #gate .dots.bad{animation:shake .4s}
+    #gate .dots.good i{background:#34d1a6;border-color:#34d1a6}
+    #gate .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+    #gate .kp button{margin:0;width:auto;justify-content:center;padding:14px 0;font-size:22px;font-weight:600;border-radius:16px;background:#f3f6f5;border:0;transition:transform .08s}
+    #gate .kp button:active{transform:scale(.92);background:#d9f3ec}
+    #gate .dev{margin-top:14px;font-size:12px;color:#99a}
+    #gate button.bio{margin:0 0 16px;border:2px solid #10a37f;color:#0b7a5e;background:#eafaf5}
+    #gate button.yes{background:#10a37f;color:#fff;border-color:#10a37f}`;
+    document.head.appendChild(s);
   }
+  const bioOK = () => !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext);
+  async function bioAvail() { try { return bioOK() && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch (e) { return false; } }
+  const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+  const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  async function bioRegister() {
+    const c = await navigator.credentials.create({ publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: APP_NAME },
+      user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "hisob", displayName: APP_NAME },
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" },
+      timeout: 60000, attestation: "none" } });
+    localStorage.setItem(BK, b64(c.rawId));
+  }
+  async function bioCheck() {
+    const id = localStorage.getItem(BK); if (!id) throw new Error("no cred");
+    await navigator.credentials.get({ publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)), userVerification: "required", timeout: 60000,
+      allowCredentials: [{ type: "public-key", id: unb64(id), transports: ["internal"] }] } });
+  }
+  function lockStep(done) {
+    ensureLockCss();
+    let hasBio = false; try { hasBio = !!localStorage.getItem(BK) && bioOK(); } catch (x) {}
+    const g = gate('<p>Parolni kiriting</p>' + (hasBio ? '<button type="button" class="bio">🔐 Barmoq izi / Face ID</button>' : '') +
+      '<div class="dots"><i></i><i></i><i></i><i></i></div><div class="kp">' +
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, "", 0, "⌫"].map(k => k === "" ? "<span></span>" : '<button data-k="' + k + '">' + k + "</button>").join("") +
+      '</div><div class="err"></div><div class="dev">Qurilma: ' + devInfo() + "</div>");
+    const dots = g.querySelector(".dots"), ds = dots.querySelectorAll("i"), err = g.querySelector(".err");
+    let v = "", busy = false, finished = false;
+    function paint() { ds.forEach((d, i) => d.classList.toggle("on", i < v.length)); }
+    function unlocked(viaPin) {
+      if (finished) return; finished = true; busy = true;
+      dots.classList.add("good"); document.removeEventListener("keydown", onKey);
+      setTimeout(() => { if (viaPin) offerBio(); else done(); }, 450);
+    }
+    async function offerBio() {
+      let n = 0; try { n = +localStorage.getItem(BN) || 0; if (localStorage.getItem(BK) || n >= 3) return done(); } catch (x) { return done(); }
+      if (!(await bioAvail())) {
+        let why = "Bu qurilmada yoki brauzerda barmoq izi / Face ID mavjud emas yoki sozlanmagan. Telefon sozlamalarida Face ID yoki barmoq izini yoqing.";
+        if (!window.isSecureContext) why = "Sayt HTTPS orqali ochilmagan, shuning uchun barmoq izi ishlamaydi.";
+        else if (!window.PublicKeyCredential) why = "Bu brauzer barmoq izini qo‘llamaydi. Safari yoki Chrome'da oching (boshqa ilova ichidagi brauzerda ishlamaydi).";
+        try { localStorage.setItem(BN, String(n + 1)); } catch (x) {}
+        const w = gate('<p>Barmoq izi / Face ID yoqilmadi</p><p style="font-size:14px;color:#d93025">' + why + '</p><button type="button" class="yes">Davom etish</button>');
+        w.querySelector(".yes").onclick = () => done(); return;
+      }
+      const o = gate('<p>Keyingi safar barmoq izi yoki Face ID bilan tez kirishni yoqaymi?</p><button type="button" class="yes">Yoqish</button><button type="button" class="no">Hozir emas</button><div class="err"></div>');
+      o.querySelector(".yes").onclick = async () => {
+        try { await bioRegister(); done(); }
+        catch (e) { const nm = (e && e.name) || "xato"; o.querySelector(".err").textContent = (nm === "NotAllowedError" ? "Bekor qilindi yoki ruxsat berilmadi." : "Yoqib bo‘lmadi (" + nm + ").") + " Keyinroq urinib ko‘ring."; try { localStorage.setItem(BN, String(n + 1)); } catch (x) {} setTimeout(done, 3500); }
+      };
+      o.querySelector(".no").onclick = () => { try { localStorage.setItem(BN, String(n + 1)); } catch (x) {} done(); };
+    }
+    function press(k) {
+      if (busy) return;
+      if (k === "⌫" || k === "Backspace") { v = v.slice(0, -1); err.textContent = ""; paint(); return; }
+      if (!/^\d$/.test(k) || v.length >= 4) return;
+      v += k; paint();
+      if (v.length < 4) return;
+      busy = true;
+      if (v === PIN_CODE) unlocked(true);
+      else { dots.classList.add("bad"); err.textContent = "Parol noto‘g‘ri"; setTimeout(() => { dots.classList.remove("bad"); v = ""; paint(); busy = false; }, 450); }
+    }
+    function onKey(e) { press(e.key); }
+    document.addEventListener("keydown", onKey);
+    g.querySelector(".kp").addEventListener("click", e => { const b = e.target.closest("button"); if (b) press(b.dataset.k); });
+    if (hasBio) {
+      const tryBio = quiet => { if (finished) return; bioCheck().then(() => unlocked(false)).catch(() => { if (!quiet) err.textContent = "Barmoq izi tasdiqlanmadi. Parolni kiriting."; }); };
+      g.querySelector(".bio").onclick = () => tryBio(false);
+      tryBio(true); // ba'zi telefonlarda o'zi so'raladi; iPhone/iPad'da tugmani bosish kerak
+    }
+  }
+
   const START0 = PHONE_ONLY ? simpleGate : boot;
-  const START = () => splash(START0);
+  const START = () => START0();
   document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", START) : START();
 })();
